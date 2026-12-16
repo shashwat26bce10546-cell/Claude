@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Potdar Organics Expenses</title>
+<style>
+  :root { --g:#2e6b2e; --g2:#4f8f3a; --light:#f1f7ee; --text:#1f2d1f; --muted:#6b756b; --warn:#b5643c; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; font-family:Roboto,"Segoe UI",Arial,sans-serif; color:var(--text); background:#fff; }
+  header { background:var(--g); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:19px; margin:0; flex:1; }
+  header small { display:block; font-weight:400; font-size:12px; color:#dcebd5; }
+  #syncBtn { background:rgba(255,255,255,.15); border:0; color:#fff; border-radius:18px; padding:7px 12px; font-size:13px; display:flex; align-items:center; gap:6px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#bbb; display:inline-block; }
+  .dot.ok { background:#8fe07a; } .dot.pending { background:#f2c94c; } .dot.err { background:#ff8a65; }
+  main { padding:14px 14px 90px; }
+  .page { display:none; } .page.active { display:block; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+  input, select { width:100%; font-size:16px; padding:11px 12px; border:1px solid #cfd8cc; border-radius:10px; background:#fff; color:var(--text); }
+  input:focus, select:focus { outline:2px solid var(--g2); border-color:transparent; }
+  .row2 { display:flex; gap:10px; } .row2 > div { flex:1; }
+  .btn { width:100%; border:0; border-radius:12px; padding:14px; font-size:16px; font-weight:600; background:var(--g); color:#fff; margin-top:18px; }
+  .btn.sec { background:var(--light); color:var(--g); }
+  .btn:active { opacity:.85; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0; }
+  .card { background:var(--light); border-radius:12px; padding:12px; }
+  .card span { font-size:12px; color:var(--muted); } .card b { display:block; font-size:20px; margin-top:2px; }
+  .card.warn b { color:var(--warn); }
+  .filters { display:flex; gap:8px; } .filters select { flex:0 0 42%; }
+  .item { border-bottom:1px solid #edf1ec; padding:12px 2px; display:flex; gap:10px; align-items:center; }
+  .item .main { flex:1; min-width:0; }
+  .item .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .s { font-size:12px; color:var(--muted); margin-top:2px; }
+  .item .amt { font-weight:700; text-align:right; white-space:nowrap; }
+  .item.unpaid .amt { color:var(--warn); }
+  .item .del { border:0; background:none; color:#c0392b; font-size:20px; padding:4px 6px; }
+  .tag { display:inline-block; font-size:11px; background:#fff4d6; color:#8a6d00; border-radius:6px; padding:1px 6px; margin-left:6px; }
+  h2 { font-size:16px; color:var(--g); margin:20px 0 8px; }
+  .bar { margin:8px 0; } .bar .lbl { display:flex; justify-content:space-between; font-size:13px; }
+  .bar .track { background:#edf1ec; border-radius:6px; height:10px; margin-top:4px; overflow:hidden; }
+  .bar .fill { height:100%; background:var(--g2); border-radius:6px; }
+  .empty { text-align:center; color:var(--muted); padding:30px 10px; }
+  nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid #e3e8e1; display:flex; padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; border:0; background:none; padding:9px 0 10px; font-size:12px; color:var(--muted); }
+  nav button .ic { font-size:21px; display:block; }
+  nav button.active { color:var(--g); font-weight:600; }
+  #toast { position:fixed; left:50%; bottom:84px; transform:translateX(-50%); background:#263826; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90%; text-align:center; }
+  #toast.show { opacity:1; }
+  .note { font-size:13px; color:var(--muted); line-height:1.45; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌿 Potdar Organics<small>Business expenses</small></h1>
+  <button id="syncBtn" onclick="syncNow(true)"><span class="dot" id="dot"></span><span id="syncTxt">Sync</span></button>
+</header>
+
+<main>
+  <!-- ADD -->
+  <section class="page active" id="p-add">
+    <div class="row2">
+      <div><label>Date</label><input type="date" id="f-date"></div>
+      <div><label>Amount incl. GST (Rs)</label><input type="number" inputmode="decimal" id="f-amount" placeholder="0"></div>
+    </div>
+    <label>Category</label><select id="f-cat"></select>
+    <label>Vendor / paid to</label><input id="f-vendor" placeholder="e.g. Oil mill">
+    <label>Description</label><input id="f-desc" placeholder="e.g. Groundnut oil 20L">
+    <div class="row2">
+      <div><label>GST part (Rs)</label><input type="number" inputmode="decimal" id="f-gst" placeholder="0"></div>
+      <div><label>Payment mode</label><select id="f-mode"></select></div>
+    </div>
+    <label>Bill / invoice no. (optional)</label><input id="f-bill">
+    <button class="btn" onclick="addExpense()">➕ Save expense</button>
+  </section>
+
+  <!-- LIST -->
+  <section class="page" id="p-list">
+    <div class="filters">
+      <select id="l-month" onchange="renderList()"></select>
+      <input id="l-search" placeholder="Search…" oninput="renderList()">
+    </div>
+    <div class="cards" id="l-cards"></div>
+    <div id="l-items"></div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section class="page" id="p-sum">
+    <select id="s-month" onchange="renderSummary()"></select>
+    <div class="cards" id="s-cards"></div>
+    <h2>By category</h2><div id="s-cat"></div>
+    <h2>By payment mode</h2><div id="s-pay"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="page" id="p-set">
+    <p class="note">Type these once. Get the link and the key from the person who set up the Google Sheet.</p>
+    <label>Your name (shows who added each expense)</label><input id="c-name" placeholder="e.g. Viinay">
+    <label>Sync link (Apps Script web app URL)</label><input id="c-url" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
+    <label>Key</label><input id="c-key" type="password" autocapitalize="off" autocorrect="off">
+    <button class="btn" onclick="saveSettings()">Save and test connection</button>
+    <button class="btn sec" onclick="syncNow(true)">Sync now</button>
+    <p class="note" id="c-info"></p>
+  </section>
+</main>
+
+<nav>
+  <button class="active" data-p="p-add" onclick="go(this)"><span class="ic">➕</span>Add</button>
+  <button data-p="p-list" onclick="go(this)"><span class="ic">📋</span>Expenses</button>
+  <button data-p="p-sum" onclick="go(this)"><span class="ic">📊</span>Summary</button>
+  <button data-p="p-set" onclick="go(this)"><span class="ic">⚙️</span>Settings</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+const CATEGORIES = ["Raw Materials","Packaging","Shipping & Delivery","Marketing & Ads","Rent",
+  "Salaries & Wages","Utilities","Website & Software","Equipment","Other"];
+const MODES = ["Cash","UPI","Bank Transfer","Card","Credit (unpaid)"];
+const $ = id => document.getElementById(id);
+
+// ---------- storage ----------
+function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+let rows  = load("po_rows", []);      // last copy from the server
+let queue = load("po_queue", []);     // changes not sent yet: {op:'add',row} / {op:'delete',id}
+let cfg   = load("po_cfg", {url:"", key:"", name:""});
+
+// ---------- HTTP (native bridge in the app, fetch in a browser) ----------
+let cbN = 0; const cbs = {};
+window.__bridgeCb = function (id, ok, text) { const c = cbs[id]; delete cbs[id]; if (c) c(ok, text); };
+function httpGet(url) {
+  return new Promise((resolve, reject) => {
+    const done = (ok, text) => {
+      if (!ok) return reject(new Error(text || "Network error"));
+      try { resolve(JSON.parse(text)); } catch (e) { reject(new Error("Bad reply from server. Check the sync link.")); }
+    };
+    if (window.Android && Android.request) { const id = "c" + (++cbN); cbs[id] = done; Android.request(url, id); }
+    else fetch(url).then(r => r.text()).then(t => done(true, t)).catch(e => done(false, String(e)));
+  });
+}
+function api(params) {
+  const q = Object.entries(Object.assign({key: cfg.key}, params))
+    .map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&");
+  return httpGet(cfg.url + (cfg.url.includes("?") ? "&" : "?") + q).then(r => {
+    if (!r.ok) throw new Error(r.error || "Server error");
+    return r;
+  });
+}
+
+// ---------- data ----------
+function allRows() {
+  // server rows + adds not sent yet - deletes not sent yet
+  const delIds = new Set(queue.filter(q => q.op === "delete").map(q => q.id));
+  const pend = queue.filter(q => q.op === "add").map(q => Object.assign({_pending:true}, q.row));
+  const ids = new Set(rows.map(r => String(r.id)));
+  return rows.concat(pend.filter(p => !ids.has(String(p.id)))).filter(r => !delIds.has(String(r.id)));
+}
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+function money(n) { return "Rs " + Number(n || 0).toLocaleString("en-IN", {maximumFractionDigits: 2}); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+
+function addExpense() {
+  const amount = parseFloat($("f-amount").value), gst = parseFloat($("f-gst").value || "0");
+  if (!(amount > 0)) return toast("Type an amount more than 0");
+  if (gst < 0 || gst > amount) return toast("GST must be between 0 and the amount");
+  const row = {
+    id: newId(), date: $("f-date").value || today(), category: $("f-cat").value,
+    vendor: $("f-vendor").value.trim(), description: $("f-desc").value.trim(),
+    amount: Math.round(amount * 100) / 100, gst: Math.round(gst * 100) / 100,
+    payment_mode: $("f-mode").value, bill_no: $("f-bill").value.trim(),
+    added_by: cfg.name || "", created_at: new Date().toISOString()
+  };
+  queue.push({op: "add", row}); store("po_queue", queue);
+  ["f-amount","f-vendor","f-desc","f-gst","f-bill"].forEach(i => $(i).value = "");
+  toast("Saved " + money(row.amount));
+  refreshAll(); syncNow(false);
+}
+
+function deleteExpense(id) {
+  const r = allRows().find(x => String(x.id) === String(id));
+  if (!r || !confirm("Delete " + money(r.amount) + " (" + r.category + ")?\nThis cannot be undone.")) return;
+  const i = queue.findIndex(q => q.op === "add" && String(q.row.id) === String(id));
+  if (i >= 0) queue.splice(i, 1); else queue.push({op: "delete", id: String(id)});
+  store("po_queue", queue); refreshAll(); syncNow(false);
+}
+
+let syncing = false;
+async function syncNow(manual) {
+  if (!cfg.url || !cfg.key) { setStatus("err", "Setup"); if (manual) { toast("Add the sync link and key in Settings"); go(document.querySelector('[data-p=p-set]')); } return; }
+  if (syncing) return; syncing = true; setStatus("pending", "Syncing…");
+  try {
+    const adds = queue.filter(q => q.op === "add").map(q => q.row);
+    if (adds.length) await api({action: "add", data: JSON.stringify(adds)});
+    for (const d of queue.filter(q => q.op === "delete")) await api({action: "delete", id: d.id});
+    queue = []; store("po_queue", queue);
+    const r = await api({action: "list"});
+    rows = r.rows || []; store("po_rows", rows);
+    store("po_last", new Date().toISOString());
+    setStatus("ok", "Synced");
+    if (manual) toast("Synced ✔ " + rows.length + " expenses");
+  } catch (e) {
+    setStatus("err", queue.length ? queue.length + " waiting" : "Offline");
+    if (manual) toast("Sync failed: " + e.message);
+  } finally { syncing = false; refreshAll(); }
+}
+function setStatus(cls, txt) { $("dot").className = "dot " + cls; $("syncTxt").textContent = txt; }
+
+// ---------- screens ----------
+function months() {
+  const set = new Set(allRows().map(r => String(r.date).slice(0, 7))); set.add(today().slice(0, 7));
+  return [...set].sort().reverse();
+}
+function fillMonths(sel) {
+  const cur = sel.value || today().slice(0, 7);
+  sel.innerHTML = months().map(m => `<option value="${m}">${monthName(m)}</option>`).join("");
+  sel.value = months().includes(cur) ? cur : today().slice(0, 7);
+}
+function monthName(m) { const [y, mo] = m.split("-"); return new Date(+y, +mo - 1, 1).toLocaleString("en-IN", {month: "short", year: "numeric"}); }
+function summary(list) {
+  const s = {total: 0, gst: 0, unpaid: 0, count: list.length, cat: {}, pay: {}};
+  list.forEach(r => { const a = Number(r.amount) || 0; s.total += a; s.gst += Number(r.gst) || 0;
+    if (r.payment_mode === "Credit (unpaid)") s.unpaid += a;
+    s.cat[r.category] = (s.cat[r.category] || 0) + a; s.pay[r.payment_mode] = (s.pay[r.payment_mode] || 0) + a; });
+  return s;
+}
+function cardsHtml(s) {
+  return `<div class="card"><span>Total spent</span><b>${money(s.total)}</b></div>
+    <div class="card"><span>Entries</span><b>${s.count}</b></div>
+    <div class="card"><span>GST paid</span><b>${money(s.gst)}</b></div>
+    <div class="card ${s.unpaid ? "warn" : ""}"><span>Unpaid (credit)</span><b>${money(s.unpaid)}</b></div>`;
+}
+function renderList() {
+  const m = $("l-month").value, t = $("l-search").value.trim().toLowerCase();
+  let list = allRows().filter(r => String(r.date).startsWith(m));
+  if (t) list = list.filter(r => [r.vendor, r.description, r.bill_no, r.category, r.added_by].join(" ").toLowerCase().includes(t));
+  list.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created_at).localeCompare(String(a.created_at)));
+  $("l-cards").innerHTML = cardsHtml(summary(list));
+  $("l-items").innerHTML = list.length ? list.map(r => `
+    <div class="item ${r.payment_mode === "Credit (unpaid)" ? "unpaid" : ""}">
+      <div class="main">
+        <div class="t">${esc(r.vendor || r.category)}${r._pending ? '<span class="tag">not synced</span>' : ""}</div>
+        <div class="s">${esc(r.date)} · ${esc(r.category)} · ${esc(r.payment_mode)}${r.description ? " · " + esc(r.description) : ""}${r.added_by ? " · by " + esc(r.added_by) : ""}</div>
+      </div>
+      <div class="amt">${money(r.amount)}</div>
+      <button class="del" onclick="deleteExpense('${esc(r.id)}')">🗑</button>
+    </div>`).join("") : `<div class="empty">No expenses in this month.</div>`;
+}
+function bars(obj) {
+  const e = Object.entries(obj).sort((a, b) => b[1] - a[1]); if (!e.length) return `<div class="empty">No data</div>`;
+  const max = e[0][1];
+  return e.map(([k, v]) => `<div class="bar"><div class="lbl"><span>${esc(k)}</span><b>${money(v)}</b></div>
+    <div class="track"><div class="fill" style="width:${Math.max(3, v / max * 100)}%"></div></div></div>`).join("");
+}
+function renderSummary() {
+  const s = summary(allRows().filter(r => String(r.date).startsWith($("s-month").value)));
+  $("s-cards").innerHTML = cardsHtml(s); $("s-cat").innerHTML = bars(s.cat); $("s-pay").innerHTML = bars(s.pay);
+}
+function refreshAll() {
+  fillMonths($("l-month")); fillMonths($("s-month")); renderList(); renderSummary();
+  const last = load("po_last", null);
+  $("c-info").textContent = (last ? "Last sync: " + new Date(last).toLocaleString("en-IN") + ". " : "Not synced yet. ") +
+    (queue.length ? queue.length + " change(s) waiting to sync." : "");
+}
+
+// ---------- settings ----------
+async function saveSettings() {
+  cfg = {name: $("c-name").value.trim(), url: $("c-url").value.trim(), key: $("c-key").value.trim()};
+  store("po_cfg", cfg);
+  if (!cfg.url || !cfg.key) return toast("Type the sync link and the key");
+  try { await api({action: "ping"}); toast("Connected ✔"); syncNow(false); }
+  catch (e) { setStatus("err", "Error"); toast("Not connected: " + e.message); }
+}
+
+// ---------- nav, toast ----------
+function go(btn) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b === btn));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === btn.dataset.p));
+  window.scrollTo(0, 0);
+  if (btn.dataset.p !== "p-add") refreshAll();
+}
+let tt; function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2600); }
+window.onAndroidBack = function () {
+  const add = document.querySelector('[data-p=p-add]');
+  if (!add.classList.contains("active")) { go(add); return true; } return false;
+};
+
+// ---------- start ----------
+$("f-cat").innerHTML = CATEGORIES.map(c => `<option>${c}</option>`).join("");
+$("f-mode").innerHTML = MODES.map(m => `<option>${m}</option>`).join(""); $("f-mode").value = "UPI";
+$("f-date").value = today();
+$("c-name").value = cfg.name || ""; $("c-url").value = cfg.url || ""; $("c-key").value = cfg.key || "";
+refreshAll();
+if (cfg.url && cfg.key) syncNow(false); else setStatus("err", "Setup");
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow(false); });
+</script>
+</body>
+</html>
